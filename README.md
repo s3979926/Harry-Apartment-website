@@ -12,9 +12,9 @@ Import the repository into Vercel and use its default Next.js settings. Add `NEX
 
 Images are illustrative remote Unsplash images and must be replaced with actual property photos. The existing database seeds demonstration records and permits public reads of published listings. The new admin authentication code requires the separately reviewed migration and account setup below; property editing, image management, availability, and enquiries remain unfinished.
 
-## Administrator setup (pending migration approval)
+## Administrator setup
 
-The local login implementation requires the reviewed `supabase/admin_foundation.draft.sql` schema to be applied first. It does not offer registration. Disable public sign-ups in Supabase Auth settings, then create the administrator manually in the Supabase Dashboard using an email and a new strong password. After the migration has been applied, authorize only the intended account by inserting its exact Auth user UUID in `public.administrators` using the Supabase SQL Editor with an administrative database session:
+The administrator foundation migration has been applied to the connected Supabase project. It does not offer registration. Disable public sign-ups in Supabase Auth settings, then create the administrator manually in the Supabase Dashboard using an email and a new strong password. Authorize only the intended account by inserting its exact Auth user UUID in `public.administrators` using the Supabase SQL Editor with an administrative database session:
 
 ```sql
 insert into public.administrators (user_id) values ('REPLACE-WITH-AUTH-USER-UUID');
