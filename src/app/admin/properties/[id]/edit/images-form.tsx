@@ -1,13 +1,18 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { ArrowDown, ArrowUp, GripVertical, ImagePlus, Star, Trash2, Upload, X } from 'lucide-react';
 import { createSupabaseBrowserClient } from '@/lib/supabase/client';
 import { useRouter } from 'next/navigation';
+import styles from './images-form.module.css';
 
 type ImageRow = { id: string; storage_path: string; position: number | null; is_cover: boolean; deletion_requested_at: string | null };
 const types: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
-function Preview({ file }: { file: File }) {
+function Preview({ file, onRemove }: { file: File; onRemove: () => void }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
     if (!types[file.type] || file.size > 10 * 1024 * 1024) return;
@@ -16,19 +21,50 @@ function Preview({ file }: { file: File }) {
     reader.readAsDataURL(file);
     return () => { reader.onload = null; reader.abort(); };
   }, [file]);
-  return <li>{url && <img src={url} alt="" style={{ width: 100, height: 75, objectFit: 'cover' }}/>} {file.name}</li>;
+  return <li className={styles.preview}>{url && <img src={url} alt=""/>}<span title={file.name}>{file.name}</span><button type="button" onClick={onRemove} aria-label={`Remove ${file.name} from selection`}><X size={16}/></button></li>;
+}
+
+function PhotoCard({ image, index, count, disabled, action }: { image: ImageRow; index: number; count: number; disabled: boolean; action: (kind: 'cover' | 'up' | 'down' | 'delete', image: ImageRow) => void }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: image.id, disabled });
+  return <article ref={setNodeRef} className={`${styles.card} ${image.is_cover ? styles.cover : ''} ${isDragging ? styles.dragging : ''}`} style={{ transform: CSS.Transform.toString(transform), transition }}>
+    <div className={styles.photo}><img src={`/property-images/${image.id}`} alt={`Property photo ${index + 1}`}/>{image.is_cover && <span className={styles.badge}><Star size={13} fill="currentColor"/> Cover Photo</span>}<button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} className={styles.handle} aria-label={`Drag photo ${index + 1} to reorder`}><GripVertical size={19}/></button></div>
+    <div className={styles.cardActions}><button type="button" className={styles.coverButton} disabled={disabled || image.is_cover} onClick={() => action('cover', image)}><Star size={15}/>{image.is_cover ? 'Cover photo' : 'Set as cover'}</button><div className={styles.iconGroup}><button type="button" disabled={disabled || index === 0} onClick={() => action('up',image)} aria-label={`Move photo ${index + 1} up`}><ArrowUp size={17}/></button><button type="button" disabled={disabled || index === count - 1} onClick={() => action('down',image)} aria-label={`Move photo ${index + 1} down`}><ArrowDown size={17}/></button><button type="button" disabled={disabled} onClick={() => action('delete',image)} aria-label={`Delete photo ${index + 1}`}><Trash2 size={17}/></button></div></div>
+  </article>;
 }
 
 export function ImagesForm({ metadataId, images }: { metadataId: string; images: ImageRow[] }) {
   const [files, setFiles] = useState<File[]>([]);
   const [message, setMessage] = useState('');
+  const [operation, setOperation] = useState('');
+  const [draggingFile, setDraggingFile] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const activeImages = images.filter(image => !image.deletion_requested_at);
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const selectFiles = (incoming: File[]) => {
+    const valid = incoming.filter(file => types[file.type] && file.size > 0 && file.size <= 10 * 1024 * 1024);
+    setFiles(current => [...current, ...valid]);
+    setMessage(valid.length === incoming.length ? '' : 'Some files were skipped. Choose JPEG, PNG or WebP images up to 10 MB.');
+  };
+  const saveOrder = (desiredIds: string[]) => startTransition(async () => {
+    const currentIds = activeImages.map(item => item.id);
+    const cover = activeImages.find(item => item.is_cover)?.id ?? null;
+    setOperation('Saving order…'); setMessage('');
+    const supabase = createSupabaseBrowserClient();
+    const { error } = await supabase.rpc('set_property_image_order', { p_property_id: metadataId, p_expected_ids: currentIds, p_expected_cover: cover, p_image_ids: desiredIds, p_cover_id: cover });
+    setOperation(''); setMessage(error ? 'The gallery may have changed. The latest order is being loaded; please try again.' : 'Photo order saved.');
+    router.refresh();
+  });
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id || pending) return;
+    const from = activeImages.findIndex(item => item.id === active.id), to = activeImages.findIndex(item => item.id === over.id);
+    if (from >= 0 && to >= 0) saveOrder(arrayMove(activeImages.map(item => item.id), from, to));
+  };
   const updateImage = (kind: 'cover' | 'up' | 'down' | 'delete', image: ImageRow) => startTransition(async () => {
     const supabase = createSupabaseBrowserClient();
     if (kind === 'delete') {
-      if (!image.deletion_requested_at && !window.confirm('Delete this photograph? This cannot be undone.')) return;
+      if (!image.deletion_requested_at && !window.confirm(`Delete photo ${activeImages.findIndex(item => item.id === image.id) + 1}? This cannot be undone.`)) return;
       const { data: path, error: requestError } = await supabase.rpc('request_property_image_deletion', { p_property_id: metadataId, p_image_id: image.id });
       if (requestError || typeof path !== 'string') { setMessage('Could not start deletion. Reload and try again.'); router.refresh(); return; }
       const { error: storageError } = await supabase.storage.from('property-images').remove([path]);
@@ -75,13 +111,15 @@ export function ImagesForm({ metadataId, images }: { metadataId: string; images:
     }
     setFiles([]); setMessage(`Uploaded ${completed} images.`); router.refresh();
   });
-  return <section className="panel" style={{ marginTop: 32 }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); setFiles(Array.from(event.dataTransfer.files)); }}>
-    <h2>Photos</h2><p>Drop JPEG, PNG or WebP images here, or choose files. Maximum 10 MB per image.</p>
-    <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={event => setFiles(Array.from(event.target.files ?? []))}/>
-    {files.length > 0 && <ul>{files.map((file, index) => <Preview key={`${file.name}-${index}`} file={file}/>)}</ul>}
-    <button className="button" type="button" disabled={pending || files.length === 0} onClick={upload}>{pending ? 'Uploading…' : 'Upload photos'}</button>
-    {message && <p role="status">{message}</p>}
-    <div className="property-grid">{activeImages.map((image, index) => <div key={image.id}><img src={`/property-images/${image.id}`} alt="Uploaded property photo" style={{ width: '100%', height: 140, objectFit: 'cover' }}/>{image.is_cover && <p>Cover</p>}<div className="button-row"><button type="button" disabled={pending || image.is_cover} onClick={() => updateImage('cover', image)}>Set cover</button><button type="button" disabled={pending || index === 0} onClick={() => updateImage('up', image)}>Move up</button><button type="button" disabled={pending || index === activeImages.length - 1} onClick={() => updateImage('down', image)}>Move down</button><button type="button" disabled={pending} onClick={() => updateImage('delete', image)}>Delete</button></div></div>)}</div>
+  return <section className="panel" style={{ marginTop: 32 }}>
+    <div className={styles.heading}><div><h2>Photos</h2><p>Show guests what makes this place special.</p></div><span>{activeImages.length} {activeImages.length === 1 ? 'photo' : 'photos'}</span></div>
+    <div className={`${styles.dropzone} ${draggingFile ? styles.dropActive : ''}`} role="group" aria-label="Upload property photos" tabIndex={0} onClick={() => fileInput.current?.click()} onKeyDown={event => { if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); fileInput.current?.click(); } }} onDragEnter={event => { event.preventDefault(); setDraggingFile(true); }} onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDraggingFile(false); }} onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); event.stopPropagation(); setDraggingFile(false); selectFiles(Array.from(event.dataTransfer.files)); }}>
+      <div className={styles.uploadIcon}><ImagePlus size={25}/></div><strong>Upload property photos</strong><span>Drag and drop your photos here, or</span><button type="button" className={styles.browse} onClick={event => { event.stopPropagation(); fileInput.current?.click(); }}><Upload size={16}/> Browse files</button><small>JPEG, PNG or WebP · Maximum 10 MB per image</small>
+      <input ref={fileInput} className={styles.fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={event => { selectFiles(Array.from(event.target.files ?? [])); event.target.value = ''; }}/>
+    </div>
+    {files.length > 0 && <div className={styles.selection}><h3>{files.length} {files.length === 1 ? 'photo' : 'photos'} selected</h3><ul className={styles.previews}>{files.map((file, index) => <Preview key={`${file.name}-${index}`} file={file} onRemove={() => setFiles(current => current.filter((_, i) => i !== index))}/>)}</ul><button className="button" type="button" disabled={pending} onClick={upload}>{pending ? 'Uploading…' : `Upload ${files.length} ${files.length === 1 ? 'photo' : 'photos'}`}</button></div>}
+    {(message || operation) && <p className={styles.status} role="status" aria-live="polite">{operation || message}</p>}
+    {activeImages.length > 0 && <><div className={styles.galleryHeading}><h3>Property gallery</h3><p>Drag photos to change their order.</p></div><DndContext id={`photos-${metadataId}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}><SortableContext items={activeImages.map(image => image.id)} strategy={rectSortingStrategy}><div className={styles.grid}>{activeImages.map((image, index) => <PhotoCard key={image.id} image={image} index={index} count={activeImages.length} disabled={pending} action={updateImage}/>)}</div></SortableContext></DndContext></>}
     {images.filter(image => image.deletion_requested_at).map(image => <p key={image.id}>Deletion pending. <button type="button" disabled={pending} onClick={() => updateImage('delete', image)}>Retry cleanup</button></p>)}
     <p>To replace a photo, upload its replacement and delete the old photo.</p>
   </section>;
