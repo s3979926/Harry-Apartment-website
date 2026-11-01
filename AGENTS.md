@@ -13,6 +13,13 @@ For website design and frontend work, use the frontend-app-builder skill in .age
 
 Follow any more specific colors, assets, or layout references the user provides for a particular page.
 
+## Credentials and environment variables
+
+- Keep API keys, tokens, passwords, connection strings, and other credentials out of source code, Git, logs, and documentation. Store local values in ignored environment files and production values in the hosting provider's environment settings or a secrets manager.
+- Keep `.env.example` limited to variable names and empty or non-sensitive placeholder values. Never commit actual credentials, even in an ignored file that was previously tracked.
+- In Next.js, `NEXT_PUBLIC_` values are exposed to browsers. Use that prefix only for values intended to be public, such as a Supabase publishable key; never use it for secret or service-role keys. Enforce access with server-side authorization and database policies.
+- Before committing configuration changes, verify ignore rules and check that no credential files or secrets are tracked. If a secret is exposed, tell the user and rotate it through the provider; deleting it from a file alone does not remove it from Git history.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

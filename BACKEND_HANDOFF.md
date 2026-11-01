@@ -53,3 +53,7 @@ When backend work is authorized, add meaningful tests for authorization, validat
 ## Vercel setup status
 
 Vercel CLI 65.9.0 was installed during a prior session. The shared `https://mcp.vercel.com` endpoint was added to user-wide Codex configuration, but authentication was pending at the time. The plugin installer reported VS Code registration but failed its Codex installation. Verify current authentication and plugin availability rather than assuming these states remain unchanged. The project was not linked or deployed during that setup.
+
+## Supabase MCP status
+
+The user authorized a project-scoped Supabase MCP connection for project `fpgafabhquicldgwdxii`. The website now reads published demonstration properties from Supabase when its public URL and publishable key are configured. Migrations in `supabase/migrations/` create and seed the table, enable RLS, and deny anonymous and authenticated writes. Admin authentication and editing are not implemented. Verify the current connection and project state before future work, and do not store secrets in this file.
