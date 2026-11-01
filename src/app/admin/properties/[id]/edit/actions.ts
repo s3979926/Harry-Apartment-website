@@ -3,9 +3,10 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/supabase/admin';
 
-export type EditState = { error?: string; success?: string };
+export type PropertySnapshot = { name: string; location: string | null; description: string | null; bedrooms: number | null; bathrooms: number | null };
+export type EditState = { error?: string; success?: string; saved?: PropertySnapshot };
 
-export async function saveProperty(id: string, _previous: EditState, form: FormData): Promise<EditState> {
+export async function saveProperty(id: string, expected: PropertySnapshot, _previous: EditState, form: FormData): Promise<EditState> {
   const text = (name: string) => {
     const value = form.get(name);
     return typeof value === 'string' ? value.trim() : '';
@@ -24,14 +25,20 @@ export async function saveProperty(id: string, _previous: EditState, form: FormD
     return { error: 'One or more values are outside the allowed limits.' };
   }
   const supabase = await requireAdmin();
-  const { data, error } = await supabase.from('properties')
-    .update({ name, location: location || null, description: description || null, bedrooms, bathrooms })
-    .eq('id', id).select('slug').maybeSingle();
-  if (error || !data) return { error: 'The property could not be saved. Your edits remain in the form.' };
+  const saved = { name, location: location || null, description: description || null, bedrooms, bathrooms };
+  let query = supabase.from('properties').update(saved).eq('id', id);
+  for (const field of ['name', 'location', 'description', 'bedrooms', 'bathrooms'] as const) {
+    const value = expected?.[field];
+    if (value === undefined) return { error: 'The saved version is unavailable. Reload the page and try again.' };
+    query = value === null ? query.is(field, null) : query.eq(field, value);
+  }
+  const { data, error } = await query.select('slug').maybeSingle();
+  if (error) return { error: 'The property could not be saved. Your edits remain in the form.' };
+  if (!data) return { error: 'This property changed since you opened it. Copy your edits, reload, and try again.' };
   revalidatePath('/');
   revalidatePath('/properties');
   revalidatePath(`/properties/${data.slug}`);
   revalidatePath('/admin');
   revalidatePath('/admin/properties');
-  return { success: 'Property saved.' };
+  return { success: 'Property saved.', saved };
 }
