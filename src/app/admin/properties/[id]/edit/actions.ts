@@ -15,17 +15,17 @@ export async function saveProperty(id: string, _previous: EditState, form: FormD
   const description = text('description');
   const bedroomsText = text('bedrooms');
   const bathroomsText = text('bathrooms');
-  if (!name || !location || !description || !/^\d+$/.test(bedroomsText) || !/^\d+$/.test(bathroomsText)) {
-    return { error: 'Complete all fields and enter whole, non-negative bedroom and bathroom counts.' };
+  if (!name || (bedroomsText && !/^\d+$/.test(bedroomsText)) || (bathroomsText && !/^\d+$/.test(bathroomsText))) {
+    return { error: 'Enter a name and valid optional bedroom and bathroom counts.' };
   }
-  const bedrooms = Number(bedroomsText);
-  const bathrooms = Number(bathroomsText);
-  if (!Number.isSafeInteger(bedrooms) || !Number.isSafeInteger(bathrooms) || bedrooms > 100 || bathrooms > 100 || name.length > 200 || location.length > 300 || description.length > 10000) {
+  const bedrooms = bedroomsText === '' ? null : Number(bedroomsText);
+  const bathrooms = bathroomsText === '' ? null : Number(bathroomsText);
+  if ((bedrooms !== null && (!Number.isSafeInteger(bedrooms) || bedrooms > 100)) || (bathrooms !== null && (!Number.isSafeInteger(bathrooms) || bathrooms > 100)) || name.length > 200 || location.length > 300 || description.length > 10000) {
     return { error: 'One or more values are outside the allowed limits.' };
   }
   const supabase = await requireAdmin();
   const { data, error } = await supabase.from('properties')
-    .update({ name, location, description, bedrooms, bathrooms })
+    .update({ name, location: location || null, description: description || null, bedrooms, bathrooms })
     .eq('id', id).select('slug').maybeSingle();
   if (error || !data) return { error: 'The property could not be saved. Your edits remain in the form.' };
   revalidatePath('/');

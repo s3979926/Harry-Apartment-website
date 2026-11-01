@@ -17,6 +17,7 @@ export async function updatePropertyFlag(formData: FormData) {
   if (!update) redirect('/admin/properties?error=invalid');
   const supabase = await requireAdmin();
   const { data, error } = await supabase.from('properties').update(update).eq('id', id).select('slug').maybeSingle();
+  if (error?.code === '23514' && field === 'status' && value === 'published') redirect('/admin/properties?error=location');
   if (error || !data) redirect('/admin/properties?error=save');
   revalidatePath('/');
   revalidatePath('/properties');
