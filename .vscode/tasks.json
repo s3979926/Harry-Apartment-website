@@ -1,0 +1,19 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Harry Apartments preview (3014)",
+			"type": "shell",
+			"command": "npm.cmd",
+			"args": [
+				"run",
+				"start",
+				"--",
+				"-p",
+				"3014"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		}
+	]
+}
