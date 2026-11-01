@@ -1,6 +1,6 @@
 # Project design direction
 
-For website design and frontend work, use the frontend-app-builder skill in .agents/skills/frontend-app-builder.
+For website design and frontend work, use the frontend-app-builder skill in .agents/skills/frontend-app-builder. Use the matching frontend testing, React, shadcn/ui, Stripe, or Supabase skill from .agents/skills when that technology or workflow is part of the task.
 
 ## Brand palette
 
