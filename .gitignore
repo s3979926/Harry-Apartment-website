@@ -1,5 +1,6 @@
 node_modules
 .next
+.next-verify
 out
 *.tsbuildinfo
 # Environment files may contain credentials; keep only the empty template in Git.

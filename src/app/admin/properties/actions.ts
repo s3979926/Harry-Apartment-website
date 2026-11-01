@@ -24,3 +24,16 @@ export async function updatePropertyFlag(formData: FormData) {
   revalidatePath('/admin');
   redirect('/admin/properties?success=updated');
 }
+
+export async function deleteProperty(formData: FormData) {
+  const id = formData.get('id');
+  if (typeof id !== 'string' || !id) redirect('/admin/properties?error=invalid');
+  const supabase = await requireAdmin();
+  const { data: property, error: findError } = await supabase.from('properties').select('slug').eq('id', id).maybeSingle();
+  if (findError || !property) redirect('/admin/properties?error=delete');
+  const { data, error } = await supabase.from('properties').delete().eq('id', id).select('id').maybeSingle();
+  if (error?.code === '23503') redirect('/admin/properties?error=images');
+  if (error || !data) redirect('/admin/properties?error=delete');
+  revalidatePath('/'); revalidatePath('/properties'); revalidatePath(`/properties/${property.slug}`); revalidatePath('/admin');
+  redirect('/admin/properties?success=deleted');
+}
