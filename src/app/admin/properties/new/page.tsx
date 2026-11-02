@@ -2,5 +2,6 @@ import Link from 'next/link';
 import { requireAdmin } from '@/lib/supabase/admin';
 import { CreateForm } from './create-form';
 import { AdminShell } from '../../admin-shell';
+import styles from '../../admin.module.css';
 
-export default async function NewProperty(){await requireAdmin();return <AdminShell><main><p><Link href="/admin/properties">← Back to properties</Link></p><h1>Add property</h1><p>Start with a name and URL. You can add more details later.</p><div style={{maxWidth:720,marginTop:24}}><CreateForm/></div></main></AdminShell>}
+export default async function NewProperty(){await requireAdmin();return <AdminShell><main><p><Link href="/admin/properties">← Back to properties</Link></p><header className={styles.pageHeader}><div><h1>Add property</h1><p>Enter the property details before creating an unpublished property.</p></div></header><div style={{maxWidth:900}}><CreateForm/></div></main></AdminShell>}
