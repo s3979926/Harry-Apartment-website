@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/supabase/admin';
 
-export type PropertySnapshot = { name: string; location: string | null; description: string | null; bedrooms: number | null; bathrooms: number | null };
+export type PropertySnapshot = { name: string; location: string | null; description: string | null; bedrooms: number | null; bathrooms: number | null; features: string[] };
 export type EditState = { error?: string; success?: string; saved?: PropertySnapshot };
 
 export async function saveProperty(id: string, expected: PropertySnapshot, _previous: EditState, form: FormData): Promise<EditState> {
@@ -14,6 +14,9 @@ export async function saveProperty(id: string, expected: PropertySnapshot, _prev
   const name = text('name');
   const location = text('location');
   const description = text('description');
+  const rawFeatures = form.get('features');
+  if (typeof rawFeatures !== 'string' || rawFeatures.length > 10000 || !Array.isArray(expected?.features) || !expected.features.every(item => typeof item === 'string')) return { error: 'Please check the property highlights.' };
+  const features = rawFeatures === expected.features.join('\n') ? expected.features : rawFeatures.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   const bedroomsText = text('bedrooms');
   const bathroomsText = text('bathrooms');
   if (!name || (bedroomsText && !/^\d+$/.test(bedroomsText)) || (bathroomsText && !/^\d+$/.test(bathroomsText))) {
@@ -25,8 +28,9 @@ export async function saveProperty(id: string, expected: PropertySnapshot, _prev
     return { error: 'One or more values are outside the allowed limits.' };
   }
   const supabase = await requireAdmin();
-  const saved = { name, location: location || null, description: description || null, bedrooms, bathrooms };
+  const saved = { name, location: location || null, description: description || null, bedrooms, bathrooms, features };
   let query = supabase.from('properties').update(saved).eq('id', id);
+  query = query.eq('features', `{${expected.features.map(value => JSON.stringify(value)).join(',')}}`);
   for (const field of ['name', 'location', 'description', 'bedrooms', 'bathrooms'] as const) {
     const value = expected?.[field];
     if (value === undefined) return { error: 'The saved version is unavailable. Reload the page and try again.' };

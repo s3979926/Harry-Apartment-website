@@ -1,0 +1,2 @@
+.links{list-style:none;margin:20px 0;padding:0;display:grid;gap:4px}.links li{min-width:0}.links a{display:flex;align-items:center;gap:12px;min-height:40px;width:fit-content;max-width:100%;color:#215c86;font-size:14px;font-weight:600;text-decoration:underline;text-decoration-color:#215c8670;text-underline-offset:3px;overflow-wrap:anywhere}.links a svg{flex:none;color:#8d682c}.links a:hover{color:#173f5c;text-decoration-color:currentColor}.links a:focus-visible{outline:3px solid #b47b13;outline-offset:3px;border-radius:2px}
+.label{color:#493323;text-decoration:none}

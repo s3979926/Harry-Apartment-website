@@ -14,7 +14,7 @@ import { LocationForm } from './location-form';
 export default async function EditProperty({ params }: { params: Promise<{ id:string }> }) {
   const { id } = await params;
   const supabase = await requireAdmin();
-  const { data, error } = await supabase.from('properties').select('id,slug,status,featured,name,location,description,bedrooms,bathrooms').eq('id', id).maybeSingle();
+  const { data, error } = await supabase.from('properties').select('id,slug,status,featured,name,location,description,bedrooms,bathrooms,features').eq('id', id).maybeSingle();
   if (error) return <main className="section wrap"><p className="notice" role="alert">Unable to load this property. Please try again.</p></main>;
   if (!data) notFound();
   const { data: specifications } = await supabase.from('property_metadata').select('*').eq('property_id', id).maybeSingle();
