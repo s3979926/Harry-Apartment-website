@@ -68,7 +68,7 @@ export function CreateForm(){
       const {error:orderError}=await supabase.rpc('set_property_image_order',{p_property_id:target.metadataId,p_expected_ids:current.map(image=>image.id),p_expected_cover:current.find(image=>image.is_cover)?.id ?? null,p_image_ids:desired,p_cover_id:cover ? uploaded.current[cover] : null});
       if(orderError){setProgress('');setError('Photo order could not be saved. Retry, or open the editor to review the gallery.');return;}
     }
-    setDirty(false);router.push(`/admin/properties/${encodeURIComponent(target.id)}/edit?created=1`);
+    setDirty(false);router.push('/admin/properties?success=created');
     } catch {
       setProgress('');setCreated({...target,metadataId:''});setError('The property was created, but a photo operation could not be confirmed. Open the editor to review the gallery before retrying.');
     }
