@@ -11,7 +11,7 @@ export const contact = {
 
 export function whatsappUrl(property?: string) {
   const message = property
-    ? `Hello Harry Apartments! I'm interested in ${property}. Could you please confirm availability for my travel dates?`
-    : "Hello Harry Apartments! Could you please confirm availability for my travel dates?";
+    ? `Hello Haristen Living! I'm interested in ${property}. Could you please confirm availability for my travel dates?`
+    : "Hello Haristen Living! Could you please confirm availability for my travel dates?";
   return `${contact.whatsapp}?text=${encodeURIComponent(message)}`;
 }

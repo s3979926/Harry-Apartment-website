@@ -5,6 +5,7 @@ import { PropertyCard } from '@/components/cards';
 import { amenityGroups } from '@/lib/amenities';
 import { PhotoGallery } from './photo-gallery';
 import { ContactLinks } from '@/components/contact-links';
+import { PropertyCheckIn, PropertyRules } from '@/components/property-policies';
 import styles from './property-detail.module.css';
 
 export default async function Detail({ params }: { params: Promise<{ slug: string }> }) {
@@ -31,7 +32,7 @@ export default async function Detail({ params }: { params: Promise<{ slug: strin
       {p.features.some(feature => feature.trim()) && <><h3>Property highlights</h3><ul>{p.features.filter(feature => feature.trim()).map((feature, index) => <li key={index}>{feature}</li>)}</ul></>}
       {additional.length > 0 && <><h3>Property details</h3><ul className={styles.specGrid}>{additional.map(([name, label]) => <li key={name}>{label}: {details[name]}</li>)}</ul></>}
       {p.location && <div className={styles.location}><h3>Location</h3><p>{p.location}</p><div className="notice">Map integration will be available in a future update.</div></div>}
-    </div></div><aside className={styles.side}><section className={styles.amenities}><h2>Amenities</h2><div className={styles.amenityGrid}>{Object.entries(categories).filter(([, names]) => names.length > 0).map(([category, names]) => <section className={styles.amenityCard} key={category}><h3>{category}</h3><ul>{names.map(name => <li key={name}><span className={styles.check} aria-hidden="true">✓</span>{name}</li>)}</ul></section>)}</div></section><div className={`panel ${styles.enquiry}`}><h3>Interested in this stay?</h3><p>Have questions about this apartment or want to check availability? Contact us directly.</p><ContactLinks property={p.name}/><p className="notice" style={{ marginTop: 20 }}>Availability is not live yet. Please contact us to confirm your dates.</p></div></aside></div>
+    </div><PropertyRules/></div><aside className={styles.side}><section className={styles.amenities}><h2>Amenities</h2><div className={styles.amenityGrid}>{Object.entries(categories).filter(([, names]) => names.length > 0).map(([category, names]) => <section className={styles.amenityCard} key={category}><h3>{category}</h3><ul>{names.map(name => <li key={name}><span className={styles.check} aria-hidden="true">✓</span>{name}</li>)}</ul></section>)}</div></section><PropertyCheckIn property={p.name}/><div className={`panel ${styles.enquiry}`}><h3>Interested in this stay?</h3><p>Have questions about this apartment or want to check availability? Contact us directly.</p><ContactLinks property={p.name}/><p className="notice" style={{ marginTop: 20 }}>Availability is not live yet. Please contact us to confirm your dates.</p></div></aside></div>
     <div style={{ marginTop: 100 }}><h2>You May Also Like</h2><div className="property-grid">{properties.filter(other => other.id !== p.id).slice(0, 3).map(other => <PropertyCard key={other.id} property={other}/>)}</div></div>
   </section></main>;
 }

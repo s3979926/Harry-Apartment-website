@@ -1,6 +1,6 @@
-# Harry Apartments
+# Haristen Living
 
-Harry Apartments uses Next.js App Router and Supabase. Public property pages read published records from Supabase when configured; otherwise they use the local sample data in `src/data/properties.ts`.
+Haristen Living uses Next.js App Router and Supabase. Public property pages read published records from Supabase when configured; otherwise they use the local sample data in `src/data/properties.ts`.
 
 ## Local development on Windows
 
@@ -16,7 +16,7 @@ Some existing images are illustrative. The database permits public reads of publ
 
 Each administrator needs a separate Supabase Auth account and an entry in the existing `public.administrators` allowlist. All allowlisted administrators have equal property-management permissions. There is no public registration page or administrator invitation interface.
 
-1. In the Supabase Dashboard, select the Harry Apartments project. Under Authentication settings, disable public sign-ups.
+1. In the Supabase Dashboard, select the existing project. Under Authentication settings, disable public sign-ups.
 2. Go to **Authentication → Users** and create the administrator with their own email and a strong password. Confirm the account as appropriate in the Dashboard. Share credentials through a secure channel, never in source code or this document.
 3. Copy that user's **Auth user ID (UUID)** from the Users screen. Check that it belongs to the intended person.
 4. In the Dashboard's SQL Editor, use an administrative database session to insert that UUID into the allowlist:
