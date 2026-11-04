@@ -3,3 +3,4 @@
 
 .philosophy{align-items:center}.hero{padding-bottom:clamp(40px,5vw,72px)}
 .page p{font-size:17px;color:#5d4a3b}.page .local p,.page .closing p{color:#eee2d4}
+.closing{border-bottom:1px solid #ffffff20}
