@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getProperties, getPropertyAmenities, getPropertyImages, getPropertySpecifications } from '@/services/properties';
+import { getProperties, getPropertyAmenities, getPropertyImages, getPropertySpecifications, getCustomPropertyAmenities } from '@/services/properties';
 import { PropertyCard } from '@/components/cards';
 import { amenityGroups } from '@/lib/amenities';
 import { PhotoGallery } from './photo-gallery';
@@ -13,13 +13,17 @@ export default async function Detail({ params }: { params: Promise<{ slug: strin
   const properties = await getProperties();
   const p = properties.find(property => property.slug === slug);
   if (!p) notFound();
-  const [selectedAmenities, images, details] = await Promise.all([getPropertyAmenities(p.id), getPropertyImages(p.id), getPropertySpecifications(p.id)]);
+  const [selectedAmenities, images, details, customAmenities] = await Promise.all([getPropertyAmenities(p.id), getPropertyImages(p.id), getPropertySpecifications(p.id), getCustomPropertyAmenities(p.id)]);
   const amenities = [...new Map([...selectedAmenities, 'Kitchen', 'Hair dryer'].map(name => [name.toLowerCase(), name])).values()].sort();
   const categories: Record<string, string[]> = { Essentials: [], Entertainment: [], 'Building Facilities': [], 'Property Features': [] };
   for (const amenity of amenities) {
     const group = Object.entries(amenityGroups).find(([, names]) => names.some(name => name.toLowerCase() === amenity.toLowerCase()))?.[0];
     const target = group === 'Entertainment' ? 'Entertainment' : group === 'Building facilities' ? 'Building Facilities' : group === 'Property features' ? 'Property Features' : 'Essentials';
     categories[target].push(amenity);
+  }
+  for (const item of customAmenities) {
+    const target = item.category === 'Building facilities' ? 'Building Facilities' : item.category === 'Property features' ? 'Property Features' : item.category;
+    if (!Object.values(categories).some(names => names.some(name => name.toLowerCase() === item.name.toLowerCase()))) categories[target].push(item.name);
   }
   const gallery = images.length ? (images.includes(p.image) ? [p.image, ...images.filter(image => image !== p.image)] : images) : [p.image];
   const specs = [p.bedrooms !== null ? `${p.bedrooms} bedrooms` : null, p.bathrooms !== null ? `${p.bathrooms} bathrooms` : null].filter(Boolean);

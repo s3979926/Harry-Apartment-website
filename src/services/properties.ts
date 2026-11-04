@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { properties as mockProperties, type Property } from '@/data/properties';
+import { validateCustomAmenities, type CustomAmenity } from '@/lib/custom-amenities';
 
 /** Missing configuration selects the local demo; configured database failures are surfaced. */
 export async function getProperties(): Promise<Property[]> {
@@ -49,4 +50,15 @@ export async function getPropertyAmenities(propertyId: string): Promise<string[]
     const amenity = item.amenities as unknown as { name: string } | null;
     return amenity ? [amenity.name] : [];
   }).sort();
+}
+
+export async function getCustomPropertyAmenities(propertyId: string): Promise<CustomAmenity[]> {
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return [];
+  const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data,error}=await client.from('property_metadata').select('property_custom_amenities(category,name)').eq('property_id',propertyId).maybeSingle();
+  // The reviewed migration is not yet deployed; preserve the current public page.
+  if (error && (error.code === 'PGRST200' || error.code === '42P01')) return [];
+  if (error) throw new Error('Unable to load custom amenities.');
+  return validateCustomAmenities(data?.property_custom_amenities ?? []).items;
 }

@@ -2,7 +2,8 @@
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/supabase/admin';
 import { amenityGroups } from '@/lib/amenities';
-import { saveAmenities } from '../[id]/edit/amenities-action';
+import { saveAmenities, saveCombinedAmenities } from '../[id]/edit/amenities-action';
+import { validateCustomAmenities } from '@/lib/custom-amenities';
 
 export type CreateState = { error?: string; createdId?: string; metadataId?: string };
 export async function createProperty(_state: CreateState, form: FormData): Promise<CreateState> {
@@ -23,6 +24,10 @@ export async function createProperty(_state: CreateState, form: FormData): Promi
     metadata[field]=raw || null;
   }
   const amenities=form.getAll('amenities');
+  let custom: unknown;
+  try { custom=JSON.parse(value('customAmenities') || '[]'); } catch { return {error:'Invalid custom amenities.'}; }
+  const checked=validateCustomAmenities(custom);
+  if (checked.error) return {error:checked.error};
   const allowed=new Set(Object.values(amenityGroups).flat());
   if (features.length > 10000 || amenities.some(item => typeof item !== 'string' || !allowed.has(item))) return {error:'Check the highlights and amenities and try again.'};
   if (!name || name.length>200 || location.length>300 || description.length>10000 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length>150 || (beds !== '' && (!/^\d+$/.test(beds) || Number(beds)>100)) || (baths !== '' && (!/^\d+$/.test(baths) || Number(baths)>100))) return {error:'Enter a name, a lowercase hyphenated slug, and valid optional bedroom and bathroom counts from 0 to 100.'};
@@ -38,8 +43,10 @@ export async function createProperty(_state: CreateState, form: FormData): Promi
     }
     const {data: savedMetadata, error: metadataError}=await supabase.from('property_metadata').update(metadata).eq('property_id',data).select('property_id').maybeSingle();
     if (metadataError || !savedMetadata) failed.push('additional details');
-    if (amenities.length) {
-      const result=await saveAmenities(data, amenities as string[]);
+    const {error: revisionError}=await supabase.from('property_amenity_revisions').select('revision').limit(1);
+    if (amenities.length || checked.items.length) {
+      const migrationMissing=revisionError && (revisionError.code==='42P01' || revisionError.code==='PGRST205');
+      const result=revisionError ? (migrationMissing && !checked.items.length ? await saveAmenities(data, amenities as string[]) : {error:'Could not verify the amenities database.'}) : await saveCombinedAmenities(data, amenities as string[], checked.items, 0);
       if (result.error) failed.push('amenities');
     }
   } catch {
