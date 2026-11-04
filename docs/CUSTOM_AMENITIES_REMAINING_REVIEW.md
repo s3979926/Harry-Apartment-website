@@ -1,0 +1,9 @@
+# Custom amenities: remaining database review
+
+The application now requests property metadata, standard amenities, custom amenities, and the revision through one PostgREST embedded select. This is intended to produce one PostgreSQL statement snapshot; verify the relationship cardinality and generated query against the actual migration before release. A missing revision row represents revision zero because the save function creates it lazily.
+
+The existing standard amenity tables still grant direct administrator DML. Such writes can change selections without incrementing the dedicated revision and therefore can evade stale-update detection. Before release, the migration owner should review whether all standard selection writes can be routed through the combined save RPC, or whether database triggers must update revisions and take compatible locks. Do not claim conflict protection for writers that bypass the revision protocol. Review legacy clients and grants before changing them.
+
+The current create flow commits property creation before saving additional details and amenities. If an amenity save fails, the unpublished property remains and the form warns against creating it again; the existing editor must be used to recover. This does not guarantee that staged custom names persist across navigation. An atomic create-with-amenities RPC or a carefully designed durable recovery mechanism is needed before claiming complete retry safety.
+
+Review the PostgREST schema-cache error codes used to detect an unapplied migration, RLS behavior for authenticated administrators and anonymous visitors, duplicate-name normalization, and public display. Test concurrent writes, ambiguous network failures, and disposable property cleanup in a non-production database where possible. Do not modify the migration or apply it without the user's approval.

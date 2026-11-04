@@ -32,7 +32,12 @@ export async function createProperty(_state: CreateState, form: FormData): Promi
   if (features.length > 10000 || amenities.some(item => typeof item !== 'string' || !allowed.has(item))) return {error:'Check the highlights and amenities and try again.'};
   if (!name || name.length>200 || location.length>300 || description.length>10000 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length>150 || (beds !== '' && (!/^\d+$/.test(beds) || Number(beds)>100)) || (baths !== '' && (!/^\d+$/.test(baths) || Number(baths)>100))) return {error:'Enter a name, a lowercase hyphenated slug, and valid optional bedroom and bathroom counts from 0 to 100.'};
   const supabase=await requireAdmin();
-  const {data,error}=await supabase.rpc('create_property_with_metadata', {p_name:name,p_slug:slug,p_description:description || null,p_location:location || null,p_bedrooms:beds === '' ? null : Number(beds),p_bathrooms:baths === '' ? null : Number(baths)});
+  if (checked.items.length) {
+    const {error}=await supabase.from('property_custom_amenities').select('id').limit(1);
+    if (error) return {error:'Custom amenities are unavailable. Please try again when the database is ready.'};
+  }
+  const args={p_name:name,p_slug:slug,p_description:description || null,p_location:location || null,p_bedrooms:beds === '' ? null : Number(beds),p_bathrooms:baths === '' ? null : Number(baths)};
+  const {data,error}=await supabase.rpc('create_property_with_metadata', args);
   if(error) return {error:error.code==='23505'?'That slug is already in use.':'The property could not be created. Please try again.'};
   if(typeof data !== 'string' || !data) return {error:'The property was created, but its editor could not be opened. Check the property list before retrying.'};
   const failed: string[] = [];
@@ -43,10 +48,10 @@ export async function createProperty(_state: CreateState, form: FormData): Promi
     }
     const {data: savedMetadata, error: metadataError}=await supabase.from('property_metadata').update(metadata).eq('property_id',data).select('property_id').maybeSingle();
     if (metadataError || !savedMetadata) failed.push('additional details');
-    const {error: revisionError}=await supabase.from('property_amenity_revisions').select('revision').limit(1);
     if (amenities.length || checked.items.length) {
-      const migrationMissing=revisionError && (revisionError.code==='42P01' || revisionError.code==='PGRST205');
-      const result=revisionError ? (migrationMissing && !checked.items.length ? await saveAmenities(data, amenities as string[]) : {error:'Could not verify the amenities database.'}) : await saveCombinedAmenities(data, amenities as string[], checked.items, 0);
+      const result=checked.items.length
+        ? await saveCombinedAmenities(data, amenities as string[], checked.items, [])
+        : await saveAmenities(data, amenities as string[]);
       if (result.error) failed.push('amenities');
     }
   } catch {

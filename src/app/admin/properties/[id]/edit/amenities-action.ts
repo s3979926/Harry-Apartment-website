@@ -7,44 +7,45 @@ import { validateCustomAmenities, type CustomAmenity } from '@/lib/custom-amenit
 
 export async function loadAmenitySnapshot(propertyId: string) {
   const supabase = await requireAdmin();
-  const { data: metadata, error } = await supabase.from('property_metadata').select('id,property_amenities(amenities(name))').eq('property_id', propertyId).maybeSingle();
-  if (error || !metadata) return { error: 'Could not load amenities.' };
-  const [custom, revision] = await Promise.all([
-    supabase.from('property_custom_amenities').select('category,name').eq('property_id', metadata.id),
-    supabase.from('property_amenity_revisions').select('revision').eq('property_id', metadata.id).maybeSingle(),
-  ]);
-  if (custom.error || revision.error) {
-    const errors = [custom.error, revision.error].filter(Boolean);
-    if (errors.every(item => item?.code === '42P01' || item?.code === 'PGRST205')) return { error: 'Custom amenities are unavailable until the database migration is applied.', migrationMissing: true };
+  const { data: metadata, error } = await supabase.from('property_metadata').select('id,property_amenities(amenities(name)),property_custom_amenities(category,name)').eq('property_id', propertyId).maybeSingle();
+  if (error) {
+    if (error.code === '42P01' || error.code === 'PGRST200' || error.code === 'PGRST205') return { error: 'Custom amenities are unavailable until the database migration is applied.', migrationMissing: true };
     return { error: 'Unable to load custom amenities. Retry before editing.' };
   }
+  if (!metadata) return { error: 'Could not load amenities.' };
   const selected = metadata.property_amenities.flatMap(row => {
     const amenity = row.amenities as unknown as { name: string } | null;
     return amenity ? [amenity.name] : [];
   });
-  const checked = validateCustomAmenities(custom.data ?? []);
+  const checked = validateCustomAmenities(metadata.property_custom_amenities ?? []);
   if (checked.error) return { error: 'Existing custom amenities could not be loaded safely.' };
-  return { selected, custom: checked.items, revision: revision.data?.revision ?? 0 };
+  return { selected, custom: checked.items };
 }
 
-export async function saveCombinedAmenities(propertyId: string, names: string[], custom: CustomAmenity[], revision: number) {
+export async function saveCombinedAmenities(propertyId: string, names: string[], custom: CustomAmenity[], original: CustomAmenity[]) {
   const supabase = await requireAdmin();
-  const allowed = new Set(Object.values(amenityGroups).flat());
   const checked = validateCustomAmenities(custom);
-  if (!Array.isArray(names) || names.some(name => typeof name !== 'string' || !allowed.has(name)) || checked.error || !Number.isSafeInteger(revision) || revision < 0) return { error: checked.error || 'Invalid amenity selection.' };
+  const previous = validateCustomAmenities(original);
+  if (checked.error || previous.error) return { error: checked.error || previous.error || 'Invalid amenity selection.' };
   try {
-    const { data, error } = await supabase.rpc('save_property_amenities', { p_property_id: propertyId, p_expected_revision: revision, p_standard: [...new Set(names)], p_custom: checked.items });
-    if (error) {
-      if (error.code === '40001') return { error: 'Another administrator changed these amenities. Refresh amenities before saving again.', conflict: true };
-      if (error.code === '22023' || error.code === '23505') return { error: 'Check for invalid or duplicate amenity names.' };
-      return { error: 'Could not save amenities. Your changes remain in the form.' };
-    }
-    if (!Number.isSafeInteger(data)) return { error: 'The save could not be confirmed. Refresh amenities before retrying.', conflict: true };
+    const {data: metadata,error: metadataError}=await supabase.from('property_metadata').select('id').eq('property_id',propertyId).maybeSingle();
+    if(metadataError || !metadata) return {error:'Could not load property amenities.'};
+    const {data: rows,error: readError}=await supabase.from('property_custom_amenities').select('id,category,name').eq('property_id',metadata.id);
+    if(readError) return {error:'Could not load custom amenities. Your changes remain in the form.'};
+    const key=(item:CustomAmenity)=>item.category+'\u0000'+item.name.toLocaleLowerCase('en-US');
+    const current=new Map((rows ?? []).map(row=>[key(row as CustomAmenity),row]));
+    const desired=new Set(checked.items.map(key)), old=new Set(previous.items.map(key));
+    const additions=checked.items.filter(item=>!current.has(key(item))).map(item=>({...item,property_id:metadata.id}));
+    if(additions.length){const {error}=await supabase.from('property_custom_amenities').insert(additions);if(error)return {error:'Could not add custom amenities. Refresh and retry.'};}
+    const removals=[...current.entries()].filter(([k])=>old.has(k)&&!desired.has(k)).map(([,row])=>row.id);
+    if(removals.length){const {error}=await supabase.from('property_custom_amenities').delete().eq('property_id',metadata.id).in('id',removals);if(error)return {error:'Some custom amenities may have been saved. Refresh before retrying.'};}
+    const standard=await saveAmenities(propertyId,names);
+    if(standard.error)return {error:'Custom amenities may have been saved, but standard amenities could not be saved. Refresh and retry.'};
     revalidatePath('/properties/[slug]', 'page');
     revalidatePath(`/admin/properties/${propertyId}/edit`);
-    return { success: 'Amenities saved.', revision: data as number };
+    return { success: 'Amenities saved.', custom: checked.items };
   } catch {
-    return { error: 'The save could not be confirmed. Refresh amenities before retrying.', conflict: true };
+    return { error: 'The save could not be confirmed. Refresh amenities before retrying.' };
   }
 }
 
